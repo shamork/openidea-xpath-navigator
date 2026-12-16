@@ -1,0 +1,87 @@
+id = "shamork.xpath-navigator"
+name = "XPath Navigator"
+version = "0.2.1"
+description = "Ctrl+Alt+X 后按 E 查询当前 XML、P 显示路径、F 搜索项目。支持 XPath 1.0、高亮、历史和结果导航。"
+authors = ["shamork"]
+homepage = "https://github.com/shamork/openidea-xpath-navigator"
+license = "MIT"
+categories = ["tools"]
+engines.openidea = "^1.23"
+wasm = "dist/plugin.wasm"
+
+[capabilities]
+required = ["editor.read", "clipboard", "project.read", "storage"]
+
+[capabilities.reasons]
+"editor.read" = "读取当前 XML 和光标位置，计算节点路径。"
+"project.read" = "在选定目录或项目中查询 XML，标注匹配项并打开结果。"
+"storage" = "在本地保存最近 20 条 XPath 表达式。"
+"clipboard" = "执行复制路径命令时写入剪贴板。"
+
+[[contributes.views]]
+id = "xpath"
+title = "XPath"
+icon = "search"
+location = "bottom"
+web = "web/index.html"
+
+[[contributes.commands]]
+id = "xpath-actions"
+title = "XPath: 选择操作（E / P / F）"
+category = "XPath Navigator"
+
+[[contributes.keymaps]]
+command = "xpath-actions"
+key = "Ctrl+Alt+X"
+
+[[contributes.commands]]
+id = "show-xpath"
+title = "XPath: 显示当前节点路径"
+category = "XPath Navigator"
+
+[[contributes.menus]]
+menu = "editor.context"
+command = "show-xpath"
+
+[[contributes.menus]]
+menu = "tools"
+command = "show-xpath"
+
+[[contributes.commands]]
+id = "find-xpath"
+title = "XPath: 跨文件查找 XML 节点"
+category = "XPath Navigator"
+
+[[contributes.menus]]
+menu = "editor.context"
+command = "find-xpath"
+
+[[contributes.menus]]
+menu = "tools"
+command = "find-xpath"
+
+[[contributes.commands]]
+id = "copy-xpath"
+title = "XPath: 复制当前节点路径"
+category = "XPath Navigator"
+
+[[contributes.menus]]
+menu = "editor.context"
+command = "copy-xpath"
+
+[[contributes.menus]]
+menu = "tools"
+command = "copy-xpath"
+
+[[contributes.commands]]
+id = "evaluate-xpath"
+title = "XPath: 查询并定位 XML 节点"
+category = "XPath Navigator"
+
+[[contributes.menus]]
+menu = "editor.context"
+command = "evaluate-xpath"
+
+[[contributes.menus]]
+menu = "tools"
+command = "evaluate-xpath"

@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XPath</title>
+<style>
+:root {
+  --bg: var(--openidea-bg, #fafafa);
+  --fg: var(--openidea-fg, #24272d);
+  --muted: var(--openidea-fg-muted, color-mix(in srgb, var(--fg) 72%, var(--bg)));
+  --line: var(--openidea-border, color-mix(in srgb, var(--fg) 22%, var(--bg)));
+  --field: var(--openidea-bg-field, var(--openidea-bg-input, var(--bg)));
+  --accent: var(--openidea-accent, #3574cf);
+  --hover: var(--openidea-bg-hover, color-mix(in srgb, var(--fg) 8%, var(--bg)));
+  --selected: var(--openidea-bg-selected, color-mix(in srgb, var(--accent) 22%, var(--bg)));
+  --danger: var(--openidea-danger, #bf3030);
+  --mono: var(--openidea-font-mono, Consolas, monospace);
+  --radius: var(--openidea-radius-control, 4px);
+  --height: max(26px, var(--openidea-h-field, 26px));
+  accent-color: var(--accent);
+}
+:root[data-theme=dark] { color-scheme: dark; --bg: var(--openidea-bg, #242629); --fg: var(--openidea-fg, #ddd); --danger: var(--openidea-danger, #ff8585) }
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body { margin: 0; height: 100vh; background: var(--bg); color: var(--fg); font: var(--openidea-font-size, 13px)/1.45 var(--openidea-font-ui, system-ui, sans-serif); display: flex; flex-direction: column }
+button, select, input, textarea { color: inherit; font: inherit; margin: 0; border-radius: var(--radius) }
+button, select, input:not([type=checkbox]), textarea { border: 1px solid var(--line); background: var(--field); padding: 2px 7px; min-width: 0; min-height: var(--height) }
+button, select, label { cursor: pointer; white-space: nowrap }
+button { background: var(--openidea-bg-button, transparent); border-color: transparent }
+button:hover, select:hover { background: var(--hover) }
+button[aria-pressed=true], button[aria-expanded=true] { background: var(--selected) }
+button:disabled, select:disabled { opacity: .55; cursor: default }
+:focus-visible, #editor:focus-within { outline: 1px solid var(--openidea-focus-ring, var(--accent)); outline-offset: -1px }
+.toolbar, #prefix, #pathPanel { padding: 7px 10px }
+.row, label, #run { display: flex; align-items: center; gap: 6px }
+.row { flex-wrap: wrap }
+.toolbar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px }
+#prefix, .toolbar, #status { border-bottom: 1px solid var(--line) }
+#prefix, #status { background: var(--openidea-bg-elevated, var(--bg)) }
+kbd { font: 1em var(--mono); border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; color: var(--fg) }
+#pathPanel { display: grid; gap: 6px }
+#nodePath, #namespaces { width: 100%; font-family: var(--mono); resize: vertical }
+#history { width: 5.5em; border-color: transparent; background-color: transparent }
+#history option { background: var(--field); color: var(--fg) }
+#run { color: var(--openidea-fg-button-primary, var(--openidea-fg-on-accent, white)); background: var(--openidea-bg-button-primary, var(--accent)); padding-inline: 12px }
+#run:hover { background: var(--openidea-bg-button-primary-hover, var(--accent)) }
+#editor { position: relative; flex: 1 1 165px; min-width: 0; height: 26px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--field) }
+#query, #syntax { display: block; margin: 0; padding: 3px 7px; width: 100%; height: 100%; min-height: 0; font: 1em/18px var(--mono); tab-size: 4; white-space: pre; border: 0; font-variant-ligatures: none }
+#syntax { position: absolute; inset: 0; pointer-events: none; overflow: hidden }
+#query { position: relative; outline: none; color: transparent; caret-color: var(--fg); background: transparent }
+#query::placeholder, input::placeholder, textarea::placeholder { color: var(--muted) }
+#query::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); color: transparent }
+#editor:has([aria-invalid=true]) { border-color: var(--danger) }
+.literal { color: var(--openidea-success, light-dark(#21743b, #9ac578)) }
+.function { color: var(--openidea-link, light-dark(#1959ab, #80bfff)) }
+.operator { color: light-dark(#95530d, #ef9c65) }
+.attribute { color: light-dark(#793ea2, #c69be6) }
+#completion { position: absolute; z-index: 1; top: calc(100% + 2px); left: 0; width: min(27em, 100%); max-height: min(155px, 46vh); overflow: auto; font-family: var(--mono); background: var(--openidea-bg-elevated, var(--bg)); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 3px 8px #0002 }
+[role=option] { padding: 3px 7px; cursor: pointer; overflow-wrap: anywhere }
+[role=option]:hover { background: var(--hover) }
+[role=option][aria-selected=true] { background: var(--selected) }
+#options { gap: 5px 14px }
+#scope { min-width: 0; flex: 1 1 180px }
+#directory { flex: 1 }
+#current, .location { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; direction: rtl; text-align: left }
+#current, .location, #status, .hint { color: var(--muted) }
+#namespacePanel { display: grid; gap: 3px }
+#status { display: flex; align-items: center; gap: 8px; padding: 2px 10px; font-size: .95em }
+#summary, #error { overflow-wrap: anywhere; white-space: pre-wrap; max-height: 30vh; overflow: auto }
+#error, #pathError { color: var(--danger) }
+#clear { margin-left: auto; min-height: 22px; padding: 1px 6px }
+#results { overflow: auto; min-height: 48px; flex: 1 }
+#results:empty { display: none }
+#results button { width: 100%; text-align: left; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 38%) 5em; gap: 10px; padding: 2px 10px; border-radius: 0; min-height: var(--openidea-list-row-height, 24px) }
+#results button:focus { background: var(--selected) }
+.preview { overflow: hidden; text-overflow: ellipsis; font-family: var(--mono) }
+.line { color: var(--openidea-link, var(--muted)); text-align: right; font-variant-numeric: tabular-nums }
+@media (max-width: 540px) { #editor { order: -1; flex-basis: 100% } #run { margin-left: auto } }
+@media (forced-colors: active) { #syntax { display: none } #query { color: CanvasText } }
+</style>
+</head>
+<body>
+<div id="prefix" class="row" hidden>
+  <span>Ctrl+Alt+X 后按</span>
+  <button data-mode="evaluate"><kbd>E</kbd> 查询</button>
+  <button data-mode="path"><kbd>P</kbd> 显示路径</button>
+  <button data-mode="find"><kbd>F</kbd> 跨文件</button>
+  <button id="dismiss">Esc 取消</button>
+</div>
+<section id="pathPanel" hidden>
+  <div class="row"><strong>当前节点的 XPath</strong><span id="copyHint" class="hint">Ctrl+C 复制</span><button data-mode="evaluate">返回查询</button></div>
+  <textarea id="nodePath" aria-label="当前节点的 XPath" readonly rows="3" spellcheck="false"></textarea>
+  <div id="pathError" role="alert" hidden>请将光标放在 XML 元素内</div>
+</section>
+<section class="toolbar" id="toolbar">
+  <div class="row">
+    <select id="mode" aria-label="查询范围"><option value="evaluate">当前文件</option><option value="find">跨文件</option></select>
+    <div id="editor">
+      <pre id="syntax" aria-hidden="true"></pre>
+      <input type="text" id="query" aria-label="XPath 表达式" autofocus spellcheck="false" autocomplete="off" autocapitalize="off" aria-autocomplete="list" aria-controls="completion" placeholder="输入 XPath 1.0 表达式，例如 //book[@id]">
+      <div id="completion" role="listbox" aria-label="表达式补全" hidden></div>
+    </div>
+    <select id="history" aria-label="查询历史" title="查询历史"><option>历史</option></select>
+    <button id="run" title="Ctrl+Enter 执行"><svg aria-hidden="true" width="10" height="12" viewBox="0 0 10 12"><path d="M1 1 9 6 1 11Z" fill="currentColor"/></svg><span id="action">查询</span></button>
+  </div>
+  <div id="options" class="row">
+    <div id="scope">
+      <div id="current"><bdi id="file"></bdi></div>
+      <label id="filter" hidden>目录<input id="directory" placeholder="项目相对路径，留空查找整个项目" spellcheck="false"></label>
+    </div>
+    <label><input type="checkbox" id="highlight" checked>高亮结果</label>
+    <label><input type="checkbox" id="show" checked>显示结果</label>
+    <button id="namespaceToggle" aria-controls="namespacePanel" aria-expanded="false">命名空间</button>
+  </div>
+  <div id="namespacePanel" hidden>
+    <label class="hint" for="namespaces">每行一个 前缀=URI，留空自动识别；默认命名空间使用 d:</label>
+    <textarea id="namespaces" rows="2" spellcheck="false" placeholder="d=urn:example"></textarea>
+  </div>
+  <div id="error" role="alert" hidden></div>
+</section>
+<div id="status"><span id="summary" role="status"></span><button id="clear" title="清除结果和高亮">清除</button></div>
+<div id="results" role="group" aria-label="查询结果"></div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const send = message => openidea.postMessage(JSON.stringify(message));
+const query = $('query'), syntax = $('syntax'), completion = $('completion');
+const mode = $('mode'), namespaces = $('namespaces'), results = $('results');
+const functions = ('last() position() count() id() local-name() namespace-uri() name() string() concat() starts-with() contains() substring-before() substring-after() substring() string-length() normalize-space() translate() boolean() not() true() false() lang() number() sum() floor() ceiling() round() text() node() comment() processing-instruction()').split(' ');
+let suggestions = [], selected = 0, replaceFrom = 0, checkTimer, pendingCheck, lastRequest;
+let mappings = { evaluate: '', find: '' };
+
+function setError(message, invalidQuery = false) {
+  $('error').textContent = message;
+  $('error').hidden = !message;
+  query.setAttribute('aria-invalid', String(Boolean(message && invalidQuery)));
+}
+function setHistory(entries) {
+  const picker = $('history');
+  picker.length = 1;
+  for (const entry of entries) picker.add(new Option(entry, entry));
+  picker.disabled = !entries.length;
+  picker.selectedIndex = 0;
+}
+function syncScroll() {
+  syntax.scrollLeft = query.scrollLeft;
+}
+function colorize() {
+  const text = query.value;
+  const tokens = /"[^"]*"?|'[^']*'?|@[\p{L}\p{M}\d_.:*-]+|[\p{L}_][\p{L}\p{M}\d_.:-]*|\d+(?:\.\d+)?|[\/|+*=!<>-]+/gu;
+  const fragment = document.createDocumentFragment();
+  let start = 0;
+  for (const match of text.matchAll(tokens)) {
+    const token = match[0];
+    const end = match.index + token.length;
+    let kind;
+    if (/^["'\d]/.test(token)) kind = 'literal';
+    else if (token[0] === '@') kind = 'attribute';
+    else if (/^[\/|+*=!<>-]|^(and|or|div|mod)$/.test(token)) kind = 'operator';
+    else if (text[end] === '(' || token.endsWith('::')) kind = 'function';
+    else continue;
+    fragment.append(text.slice(start, match.index));
+    const span = document.createElement('span');
+    span.className = kind;
+    span.textContent = token;
+    fragment.append(span);
+    start = end;
+  }
+  fragment.append(text.slice(start) + '\u200b');
+  syntax.replaceChildren(fragment);
+  syncScroll();
+}
+function closeCompletion() {
+  completion.hidden = true;
+  query.removeAttribute('aria-activedescendant');
+}
+function selectCompletion(index) {
+  const items = completion.children;
+  items[selected].setAttribute('aria-selected', 'false');
+  selected = (index + items.length) % items.length;
+  const item = items[selected];
+  item.setAttribute('aria-selected', 'true');
+  query.setAttribute('aria-activedescendant', item.id);
+  item.scrollIntoView({ block: 'nearest' });
+}
+function complete(explicit) {
+  const before = query.value.slice(0, query.selectionStart);
+  let quote = '';
+  replaceFrom = 0;
+  for (let i = 0; i < before.length; i++) {
+    const c = before[i];
+    if (quote) {
+      if (c === quote) { quote = ''; replaceFrom = i + 1; }
+    } else if (c === '"' || c === "'") quote = c;
+    else if (c === '@') replaceFrom = i;
+    else if (/[\s/()[\],|+*=!<>]/.test(c) || (c === ':' && before[i - 1] === ':')) replaceFrom = i + 1;
+  }
+  const prefix = before.slice(replaceFrom);
+  if (quote || (!explicit && (!prefix || suggestions.includes(prefix) || query.selectionStart !== query.selectionEnd))) return;
+  const matches = suggestions.filter(s => s.startsWith(prefix) && s !== prefix);
+  if (!matches.length) return;
+  completion.replaceChildren();
+  for (const value of matches) {
+    const item = document.createElement('div');
+    item.id = 'choice-' + completion.childElementCount;
+    item.setAttribute('role', 'option');
+    item.textContent = value;
+    completion.append(item);
+  }
+  completion.hidden = false;
+  selected = 0;
+  selectCompletion(0);
+}
+function acceptCompletion(item) {
+  const value = item.textContent;
+  query.setRangeText(value, replaceFrom, query.selectionEnd, 'end');
+  if (value.endsWith('()')) query.setSelectionRange(query.selectionEnd - 1, query.selectionEnd - 1);
+  edited();
+}
+function cancelCheck() {
+  clearTimeout(checkTimer);
+  pendingCheck = null;
+}
+function edited() {
+  closeCompletion();
+  setError('');
+  colorize();
+  cancelCheck();
+  const text = query.value;
+  if (text.trim()) checkTimer = setTimeout(() => {
+    pendingCheck = text;
+    send({ op: 'check', query: text });
+  }, 250);
+}
+function loadQuery(text) {
+  query.value = text.replace(/\r\n?|\n/g, ' ');
+  edited();
+  query.focus();
+  query.select();
+}
+function choose(next) {
+  closeCompletion();
+  $('prefix').hidden = next !== 'prefix';
+  const path = next === 'path';
+  $('pathPanel').hidden = !path;
+  $('toolbar').hidden = $('status').hidden = path;
+  results.hidden = path || !$('show').checked;
+  if (path) {
+    $('pathError').hidden = !!$('nodePath').value;
+    $('copyHint').hidden = $('nodePath').hidden = !$('nodePath').value;
+    if ($('nodePath').hidden) $('pathPanel').querySelector('button').focus();
+    else { $('nodePath').focus(); $('nodePath').select(); }
+    return;
+  }
+  const find = next === 'find';
+  mode.value = find ? 'find' : 'evaluate';
+  $('filter').hidden = !find;
+  $('current').hidden = find;
+  $('action').textContent = find ? '查找' : '查询';
+  namespaces.value = mappings[mode.value];
+  query.focus();
+  query.select();
+}
+function resetResults(summary) {
+  results.replaceChildren();
+  $('summary').textContent = summary;
+}
+function run() {
+  closeCompletion();
+  cancelCheck();
+  $('prefix').hidden = true;
+  const directory = mode.value === 'find' ? $('directory').value.trim() : '';
+  if (!query.value.trim()) { setError('请输入 XPath 表达式', true); query.focus(); return; }
+  if (/^(?:[A-Za-z]:|[\\/])|(?:^|[\\/])\.\.(?:[\\/]|$)/.test(directory)) {
+    setError('请输入项目内的相对目录');
+    $('directory').focus();
+    return;
+  }
+  setError('');
+  resetResults(mode.value === 'find' ? '正在查找…' : '正在查询…');
+  send({ op: 'run', query: query.value, namespaces: namespaces.value,
+    highlight: $('highlight').checked, mode: mode.value, directory });
+}
+function renderResults(rows) {
+  const fragment = document.createDocumentFragment();
+  rows.forEach(({ path, line, label }, index) => {
+    const button = document.createElement('button');
+    button.tabIndex = index ? -1 : 0;
+    button.title = `${path}:${line}\n${label}`;
+    for (const [name, text] of [['preview', label], ['location', path], ['line', `:${line}`]]) {
+      const span = document.createElement('span');
+      span.className = name;
+      span.textContent = text;
+      button.append(span);
+    }
+    button.onclick = () => send({ op: 'jump', index });
+    fragment.append(button);
+  });
+  results.replaceChildren(fragment);
+  results.scrollTop = 0;
+}
+results.onfocusin = event => {
+  results.querySelector('[tabindex="0"]').tabIndex = -1;
+  event.target.tabIndex = 0;
+};
+results.onkeydown = event => {
+  const row = event.target;
+  const next = { ArrowDown: row.nextElementSibling, ArrowUp: row.previousElementSibling,
+    Home: results.firstElementChild, End: results.lastElementChild }[event.key];
+  if (next) { event.preventDefault(); next.focus(); }
+};
+$('run').onclick = run;
+$('clear').onclick = () => {
+  cancelCheck();
+  setError('');
+  resetResults('');
+  send({ op: 'clear' });
+  query.focus();
+};
+$('show').onchange = () => { results.hidden = !$('show').checked; };
+$('history').onchange = event => {
+  if (event.target.selectedIndex) loadQuery(event.target.value);
+  event.target.selectedIndex = 0;
+};
+$('namespaceToggle').onclick = () => {
+  const panel = $('namespacePanel');
+  panel.hidden = !panel.hidden;
+  $('namespaceToggle').setAttribute('aria-expanded', String(!panel.hidden));
+  if (!panel.hidden) namespaces.focus();
+};
+namespaces.oninput = () => { mappings[mode.value] = namespaces.value; };
+mode.onchange = () => choose(mode.value);
+$('dismiss').onclick = () => choose('evaluate');
+for (const button of document.querySelectorAll('[data-mode]')) button.onclick = () => choose(button.dataset.mode);
+completion.onmousedown = event => {
+  event.preventDefault();
+  if (event.target !== completion) acceptCompletion(event.target);
+};
+query.onscroll = syncScroll;
+query.onpaste = event => {
+  const text = event.clipboardData.getData('text/plain');
+  if (!/[\r\n]/.test(text)) return;
+  event.preventDefault();
+  query.setRangeText(text.replace(/\r\n?|\n/g, ' '), query.selectionStart, query.selectionEnd, 'end');
+  edited();
+};
+query.onblur = query.onclick = closeCompletion;
+query.oninput = event => {
+  edited();
+  if (!event.isComposing && event.inputType === 'insertText') complete(false);
+};
+document.addEventListener('keydown', event => {
+  if (event.isComposing) return;
+  if (!$('prefix').hidden) {
+    const keys = { e: 'evaluate', p: 'path', f: 'find' };
+    const next = keys[event.key.toLowerCase()] || keys[event.code.replace(/^Key/, '').toLowerCase()];
+    if (next || event.key === 'Escape') {
+      event.preventDefault();
+      choose(next || 'evaluate');
+      return;
+    }
+  }
+  if (!$('pathPanel').hidden) {
+    if (event.key === 'Escape') { event.preventDefault(); choose('evaluate'); }
+    return;
+  }
+  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey || event.target === $('directory'))) {
+    event.preventDefault();
+    run();
+    return;
+  }
+  if (event.target !== query) return;
+  if (event.ctrlKey && (event.code === 'Space' || event.key === ' ')) {
+    event.preventDefault();
+    closeCompletion();
+    complete(true);
+    return;
+  }
+  if (!completion.hidden) {
+    if (['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape'].includes(event.key)) {
+      event.preventDefault();
+      if (event.key === 'Escape') closeCompletion();
+      else if (event.key === 'Enter' || event.key === 'Tab') acceptCompletion(completion.children[selected]);
+      else selectCompletion(selected + (event.key === 'ArrowDown' ? 1 : -1));
+      return;
+    }
+    closeCompletion();
+  }
+  if (event.key === 'Enter') { event.preventDefault(); run(); }
+}, true);
+
+openidea.onMessage(text => {
+  let message;
+  try { message = JSON.parse(text); }
+  catch { setError('无法解析 XPath 响应'); return; }
+  switch (message.op) {
+    case 'init':
+      if (message.request != null && message.request === lastRequest) return;
+      lastRequest = message.request;
+      $('file').textContent = $('current').title = message.path || '当前文件';
+      $('nodePath').value = message.nodePath || '';
+      mappings = { evaluate: message.namespaces, find: '' };
+      suggestions = [...new Set([...message.suggestions, ...functions])];
+      setHistory(message.history);
+      resetResults('Ctrl+Space 补全 · Ctrl+Enter 执行');
+      choose(message.mode);
+      if (message.mode !== 'path') loadQuery(query.value || message.history[0] || '');
+      break;
+    case 'check':
+      if (message.query === pendingCheck && message.query === query.value) setError(message.error, true);
+      break;
+    case 'progress':
+      $('summary').textContent = message.summary;
+      send({ op: 'continue', token: message.token });
+      break;
+    case 'results':
+      setHistory(message.history);
+      $('summary').textContent = message.summary;
+      renderResults(message.rows);
+      break;
+    case 'error':
+      setError(message.error);
+      $('summary').textContent = '';
+      break;
+  }
+});
+send({ op: 'ready' });
+</script>
+</body>
+</html>
